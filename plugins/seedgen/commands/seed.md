@@ -3,7 +3,9 @@ description: Analyze the repo and generate a runnable, schema-aware test-data se
 argument-hint: "[locale/filter] [count] e.g. indian 50 users, web3 only, us"
 ---
 
-You are generating a **test-data seed script** for the current repository. Be surgical and concise — produce something that runs on the first try. User request/filters: **$ARGUMENTS**
+You are generating a **test-data seed script** for the current repository. Be surgical and concise — produce something that runs on the first try.
+
+User request/filters: **$ARGUMENTS**
 
 ## 1. Analyze the repo (read, don't guess)
 
@@ -28,9 +30,9 @@ Write the seed script in the **project's own language and idiom** so it drops in
 - Make it **idempotent** (safe to re-run: truncate/upsert or guard) and parameterized by count.
 - Web3: emit a script for the project's toolchain (Hardhat/Foundry/ethers/web3.py) that deploys/uses contracts and seeds on-chain state against a local node.
 
-## 3. Apply filters / locale ($ARGUMENTS)
+## 3. Apply filters / locale
 
-Parse the argument for a **locale** (e.g. `indian`, `us`, `uk`, `japanese`), **counts** (`50 users`), and **scope** (`web3 only`, `users and orders`). When a locale is given, localize generated names, emails, phone numbers, addresses, and currency so the data looks native to that region. Read the compact profiles in `${CLAUDE_PLUGIN_ROOT}/references/locales.md` and follow the matching one; if the locale isn't listed, infer sensible equivalents. Default to a neutral/`us` profile when none is specified.
+Parse $ARGUMENTS for a **locale** (e.g. `indian`, `us`, `uk`, `japanese`), **counts** (`50 users`), and **scope** (`web3 only`, `users and orders`). When a locale is given, localize generated names, emails, phone numbers, addresses, and currency so the data looks native to that region. Read the compact profiles at `${CLAUDE_PLUGIN_ROOT}/references/locales.md` and follow the matching one; if the locale isn't listed, infer sensible equivalents. Default to a neutral/`us` profile when none is specified.
 
 ## 4. Deliver
 

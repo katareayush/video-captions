@@ -12,22 +12,31 @@ said. The user can describe any style and you apply it.
 
 ## Do this — two commands
 
-Use `python3` on macOS/Linux, `python` on Windows. The scripts live at
-`${CLAUDE_PLUGIN_ROOT}/scripts/` — always call them by that path (the working directory is the
-user's project, not this plugin).
-
 **1. First time only — install (one command):**
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/setup.py"
+python3 "<SCRIPTS>/setup.py"
 ```
-Installs faster-whisper and, on macOS, an ffmpeg build with subtitle support. Idempotent.
+Installs faster-whisper, an ffmpeg build with subtitle support (macOS), and a
+`video-captions` launcher on PATH. Idempotent.
+
+`<SCRIPTS>` is the `scripts/` folder that sits next to this SKILL.md. Resolve it the way
+your host does — the working directory is the user's project, not this skill:
+
+`<SCRIPTS>` is: `${CLAUDE_PLUGIN_ROOT}/scripts`
+
+Use `python3` on macOS/Linux, `python` on Windows.
 
 **2. Every time — caption a video (one command):**
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/caption.py" "<path/to/video>"
+video-captions "<path/to/video>"
 ```
+After setup this is on PATH, so no path resolution is needed. If the command isn't found,
+fall back to `python3 "<SCRIPTS>/caption.py" "<path/to/video>"` — identical behaviour.
+
 Writes `<name>_captioned.mp4` next to the input. With no style flags it uses a minimal,
 common look (clean white subtitles, thin outline, bottom-centre). Report the output path.
+
+Every flag below applies to both forms.
 
 The first caption run downloads the Whisper model once (a few hundred MB); afterwards it's fully offline.
 
@@ -50,7 +59,7 @@ words to these flags (pass only the ones they implied; leave the rest at the min
 ## The `pill` preset — editorial captions on a rounded plate
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/caption.py" "<video>" --preset
+video-captions "<video>" --preset
 ```
 
 Three lowercase words at a time on a dark rounded pill, one accent word every fifth card,
