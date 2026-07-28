@@ -1,0 +1,10 @@
+description = "Generate a runnable, schema-aware test-data seed script for this repo."
+
+prompt = """
+Use the seedgen skill (skills/seedgen/SKILL.md in this extension) on the current repository.
+
+Locale, count and scope filters from the user — e.g. "indian 50 users", "web3 only", or
+empty for the defaults:
+
+{{args}}
+"""

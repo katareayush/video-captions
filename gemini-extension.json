@@ -1,0 +1,6 @@
+{
+  "name": "katareayush-skills",
+  "version": "1.4.0",
+  "description": "Caption videos locally with burned-in subtitles, and generate schema-aware test-data seed scripts for any repo.",
+  "contextFileName": "GEMINI.md"
+}

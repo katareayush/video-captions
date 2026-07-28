@@ -1,0 +1,14 @@
+description = "Add burned-in captions to a video, in any style you describe."
+
+prompt = """
+Use the video-captions skill (skills/video-captions/SKILL.md in this extension) to caption
+the video the user names.
+
+Their request — which may name a file and may describe the caption design in plain words,
+e.g. "big yellow captions at the top" or "3 lowercase words on a rounded pill":
+
+{{args}}
+
+Map that description onto the skill's flags and run the command. If they described no style,
+run the bare command rather than asking. Report the output path when it finishes.
+"""
