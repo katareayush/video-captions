@@ -1,73 +1,96 @@
-# katareayush — Claude Code plugins
+# katareayush — agent skills
 
-A Claude Code plugin marketplace. Hosts **video-captions** and **seedgen**.
+Two skills — **video-captions** and **seedgen** — that run in **every major AI coding agent**,
+not just one.
 
-## video-captions
+They're built on [Agent Skills](https://agentskills.dev), the open standard Anthropic
+published in December 2025 and that Claude Code, Codex CLI, Gemini CLI, GitHub Copilot,
+Cursor, Windsurf and OpenCode have all adopted. One `SKILL.md`, every host. For agents that
+only speak MCP, there's a server too.
 
-Give Claude a video and say *"add captions"* — it transcribes the speech **locally** and burns
-accurately-timed captions into the video. The look defaults to a clean, minimal style, and you
-can **describe any design in plain words** (*"big yellow captions at the top"*) and Claude
-applies it. Fully offline after a one-time model download, cross-platform, no API key.
+## Install
 
-### Install (for anyone)
-
-In Claude Code:
+**Everywhere at once** — detects the agents you have and installs into each:
 
 ```
-/plugin marketplace add katareayush/video-captions
-/plugin install video-captions@katareayush
+git clone https://github.com/katareayush/video-captions
+cd video-captions
+python3 install.py
 ```
 
-Then just say, in any project:
+Or without cloning:
+
+```
+curl -fsSL https://raw.githubusercontent.com/katareayush/video-captions/main/install.py | python3
+```
+
+Then, in any agent, in any project:
 
 ```
 add captions to demo.mp4
 ```
 
-The first run installs its dependencies (`faster-whisper` + a subtitle-capable `ffmpeg`) and
-downloads the Whisper model once (~150 MB). Everything after is offline.
+<details>
+<summary><b>Per-agent instructions</b></summary>
 
-### Requirements
+| Agent | Install |
+|-------|---------|
+| **Claude Code** | `/plugin marketplace add katareayush/video-captions` then `/plugin install video-captions@katareayush` |
+| **Codex CLI** | `python3 install.py --only agents` → lands in `~/.agents/skills`, which Codex reads natively |
+| **Gemini CLI** | `gemini extensions install https://github.com/katareayush/video-captions` |
+| **GitHub Copilot** | `python3 install.py --only agents` |
+| **Cursor** | `python3 install.py --only agents` |
+| **Windsurf** | `python3 install.py --only windsurf` |
+| **OpenCode** | `python3 install.py --only agents` |
+| **Zed · ChatGPT desktop · n8n · LM Studio** | `python3 install.py --mcp` prints an MCP config to paste |
+| **This repo only** | `python3 install.py --project` → `./.agents/skills` |
+| **No agent at all** | after setup, `video-captions demo.mp4` works as a plain CLI |
 
-- **Python 3.9+**
-- **ffmpeg** — the plugin's setup installs a subtitle-capable build automatically on macOS
-  (`ffmpeg-full`); Windows/Linux ffmpeg already includes subtitle support.
+Other useful flags: `--list` (show what's detected), `--all` (install everywhere regardless),
+`--uninstall` (remove everything it installed), `--no-deps` (skip ffmpeg/faster-whisper).
+
+</details>
+
+## video-captions
+
+Give any agent a video and say *"add captions"* — it transcribes the speech **locally** and
+burns accurately-timed captions in. The look defaults to a clean, minimal style, and you can
+**describe any design in plain words** and the agent applies it. Fully offline after a
+one-time model download, cross-platform, no API key.
+
+The first run installs `faster-whisper` + a subtitle-capable `ffmpeg` and downloads the
+Whisper model once (~150 MB). Everything after is offline.
+
+**Requirements:** Python 3.9+, and ffmpeg — setup installs a subtitle-capable build
+automatically on macOS (`ffmpeg-full`); Windows/Linux ffmpeg already includes it.
 
 ### Describe the look
 
-Describe what you want and Claude maps it to flags:
-
-| You say | Claude runs |
-|---------|-------------|
+| You say | The agent runs |
+|---------|----------------|
 | (nothing) | clean white subtitles, bottom-centre |
 | "big bold yellow captions at the top" | `--pos top --size large --weight bold --color yellow` |
 | "white text, thick black outline" | `--color white --outline-color black --outline 4` |
 | "minimal, no shadow" | `--shadow 0` |
-| "a few words were wrong" | `--model small` |
+| "make it TikTok style" | `--word-by-word` |
 | "3 lowercase words on a rounded pill" | `--preset` |
 | "2 words at a time on a black plate" | `--words 2 --plate --plate-color black` |
+| "it's in Hindi, give me English subs" | `--translate` |
 
 `--preset` is the one built-in look: editorial lowercase captions, three words at a time on a
 dark rounded pill, made for light footage. It's just a bundle of individual flags, all of
 which stay available on their own.
 
-Full flag reference is in [`plugins/video-captions/README.md`](plugins/video-captions/README.md).
+Full flag reference: [`plugins/video-captions/README.md`](plugins/video-captions/README.md).
 
 ## seedgen
 
-Point Claude at any repo and run `/seed` — it analyzes the codebase, reads your real schema
-(SQL migrations, Prisma, Django, Mongoose, Solidity, etc.), and generates a **runnable,
+Point an agent at any repo and ask it to seed the database — it reads your real schema
+(SQL migrations, Prisma, Django, Mongoose, Solidity, etc.) and generates a **runnable,
 schema-aware test-data seed script** that respects enums, NOT NULL, unique, and foreign-key
 constraints. Stack-agnostic: web2, web3, Python, or anything with a data model.
 
-### Install (for anyone)
-
-```
-/plugin marketplace add katareayush/video-captions
-/plugin install seedgen@katareayush
-```
-
-Then, inside any project:
+On Claude Code and Gemini CLI it's also a slash command:
 
 ```
 /seed
@@ -82,21 +105,26 @@ region without touching the schema. Details in [`plugins/seedgen/README.md`](plu
 
 ```
 .
-├── .claude-plugin/
-│   └── marketplace.json          # marketplace catalog
-└── plugins/
-    ├── video-captions/
-    │   ├── .claude-plugin/plugin.json
-    │   ├── README.md             # plugin docs + full flag reference
-    │   ├── requirements.txt
-    │   ├── scripts/              # setup, transcribe, build_captions, caption, ffmpeg_tools
-    │   └── skills/video-captions/SKILL.md
-    └── seedgen/
-        ├── .claude-plugin/plugin.json
-        ├── README.md             # plugin docs
-        ├── commands/seed.md      # the /seed command
-        └── references/locales.md # locale/filter profiles
+├── skills/                       # ← source of truth: portable Agent Skills
+│   ├── video-captions/
+│   │   ├── SKILL.md
+│   │   ├── scripts/              # setup, caption, transcribe, build_captions,
+│   │   └── requirements.txt      #   ffmpeg_tools, mcp_server
+│   └── seedgen/
+│       ├── SKILL.md
+│       └── references/locales.md
+├── install.py                    # installs into every agent on the machine
+├── tools/sync.py                 # regenerates plugins/ from skills/
+├── gemini-extension.json         # `gemini extensions install <repo>`
+├── commands/                     # Gemini slash commands (/captions, /seed)
+├── docs/                         # the docs site
+├── .claude-plugin/               # Claude Code marketplace catalog
+└── plugins/                      # GENERATED — the Claude Code plugin build
 ```
+
+`skills/` is what you edit. `plugins/` is derived from it by `tools/sync.py` and exists only
+so existing `/plugin install` users keep working — `python3 tools/sync.py --check` fails if
+the two drift.
 
 ## License
 

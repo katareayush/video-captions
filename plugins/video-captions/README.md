@@ -1,8 +1,12 @@
 # video-captions
 
-A Claude Code skill (and standalone CLI) that **transcribes the speech in a video and burns
+An agent skill (and standalone CLI) that **transcribes the speech in a video and burns
 accurately-timed captions into it** — fully offline, cross-platform (Windows + macOS + Linux),
 no server and no API key.
+
+Runs in Claude Code, Codex CLI, Gemini CLI, GitHub Copilot, Cursor, Windsurf and OpenCode
+from one `SKILL.md`, in MCP-only hosts via the bundled server, and on its own from a
+terminal. See the [root README](../../README.md) for per-agent install commands.
 
 The focus is getting the important part right: **accurate transcription** and **captions that
 are synced to the speech, chunked into short readable lines, and positioned well.** The look
@@ -132,30 +136,30 @@ python3 scripts/caption.py talk.mp4 --shadow 0            # flat, minimal
 python3 scripts/caption.py talk.mp4 --model small         # if a few words were wrong
 ```
 
-## Using it as a Claude Code skill
+## Using it as an agent skill
 
-`SKILL.md` makes this discoverable to Claude Code, which reads a user's plain-language request
+`SKILL.md` makes this discoverable to any agent implementing the
+[Agent Skills](https://agentskills.dev) standard, which reads a user's plain-language request
 (*"add big yellow captions at the top of demo.mp4"*) and translates it into the right flags.
-To activate it as a personal skill, copy or symlink this folder into your skills directory:
 
-- macOS/Linux: `ln -s "$(pwd)" ~/.claude/skills/video-captions`
-- Windows (PowerShell, admin): `New-Item -ItemType SymbolicLink -Path $HOME\.claude\skills\video-captions -Target (Get-Location)`
-
-Then just say *"add captions to demo.mp4"*.
+Run `python3 install.py` from the repo root to install it into every agent on your machine,
+or see the [root README](../../README.md) for one agent at a time. Then just say
+*"add captions to demo.mp4"*.
 
 ## Project layout
 
 ```
 video-captions/
-├── SKILL.md              # Claude Code skill definition
+├── SKILL.md              # agent skill definition (portable across hosts)
 ├── README.md
 ├── requirements.txt
 └── scripts/
-    ├── setup.py          # cross-platform dependency check/install
+    ├── setup.py          # cross-platform dependency check/install + PATH launcher
     ├── ffmpeg_tools.py   # find an ffmpeg build that supports subtitles (libass)
     ├── transcribe.py     # faster-whisper -> segments.json (word timestamps)
     ├── build_captions.py # segments.json -> captions.ass (timing + placement + styling)
-    └── caption.py        # orchestrator: transcribe -> build -> ffmpeg burn
+    ├── caption.py        # orchestrator: transcribe -> build -> ffmpeg burn
+    └── mcp_server.py     # stdio MCP server, for hosts with no skills support
 ```
 
 ## Notes & limitations
