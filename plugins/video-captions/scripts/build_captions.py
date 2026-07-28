@@ -22,6 +22,32 @@ MIN_DURATION = 1.0
 INTER_GAP = 0.05
 WBW_GROUP = 4        # words shown at once in word-by-word mode
 WBW_GAP = 0.5        # a pause longer than this starts a new word-by-word group
+CARD_MIN_DURATION = 0.7   # a card never flashes by faster than this
+CARD_GAP = 0.04           # breathing room between consecutive cards
+# Glyph advances as a fraction of the ASS font size, for sizing a plate to its text.
+# libass exposes no metrics, so this is a model — fitted against rendered widths for
+# a narrow face (Inter) and a wide one (Verdana) so it never under-estimates. It
+# over-estimates a narrow face by up to ~40%, which lands as extra padding rather
+# than text running off the plate.
+ADV_NARROW, ADV_WIDE, ADV_SPACE, ADV_UPPER, ADV_DEFAULT = 0.26, 0.75, 0.26, 0.62, 0.54
+NARROW_CHARS = set("iljtfrI.,!:;'|()[]{}-")
+WIDE_CHARS = set("mwMW@")
+
+
+def text_width(text, fontsize):
+    total = 0.0
+    for c in text:
+        if c == " ":
+            total += ADV_SPACE
+        elif c in NARROW_CHARS:
+            total += ADV_NARROW
+        elif c in WIDE_CHARS:
+            total += ADV_WIDE
+        elif c.isupper() or c.isdigit():
+            total += ADV_UPPER
+        else:
+            total += ADV_DEFAULT
+    return total * fontsize
 
 
 # --- colour / time helpers --------------------------------------------------
@@ -238,6 +264,166 @@ def render_lines_highlighted(segments, width, height, style, pos="bottom", box=F
                 line_strs.append(" ".join(parts))
             out.append(f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Default,,0,0,0,,"
                        + "\\N".join(line_strs))
+    return "\n".join(out)
+
+
+# --- card mode: N words at a time, on an optional rounded plate -------------
+def word_cards(segments, per_card=3, max_gap=WBW_GAP, min_dur=CARD_MIN_DURATION):
+    """Fixed-size word cards: [{start,end,text}]. Breaks on a full stop or a pause."""
+    cards, cur = [], []
+    for w in flatten_words(segments):
+        if cur and (len(cur) >= per_card or w["start"] - cur[-1]["end"] > max_gap):
+            cards.append(cur); cur = []
+        cur.append(w)
+        if w["text"].rstrip()[-1:] in ".!?":
+            cards.append(cur); cur = []
+    if cur:
+        cards.append(cur)
+
+    events = []
+    for i, card in enumerate(cards):
+        start, end = card[0]["start"], card[-1]["end"]
+        if end - start < min_dur:
+            end = start + min_dur
+        if i + 1 < len(cards):                      # never overlap the next card
+            nxt = cards[i + 1][0]["start"]
+            if end > nxt - CARD_GAP:
+                end = max(start + 0.25, nxt - CARD_GAP)
+        events.append({"start": start, "end": end,
+                       "text": " ".join(w["text"].strip() for w in card)})
+    return events
+
+
+def _rounded_path(w, h, radius):
+    """ASS vector drawing for a rounded rectangle. radius >= h/2 gives a pill."""
+    r = max(0.0, min(radius, w / 2.0, h / 2.0))
+    k = 0.5523 * r                                  # circle approximation constant
+    f = lambda v: f"{v:.0f}"
+    return (
+        f"m {f(r)} 0 l {f(w - r)} 0 "
+        f"b {f(w - r + k)} 0 {f(w)} {f(r - k)} {f(w)} {f(r)} "
+        f"l {f(w)} {f(h - r)} "
+        f"b {f(w)} {f(h - r + k)} {f(w - r + k)} {f(h)} {f(w - r)} {f(h)} "
+        f"l {f(r)} {f(h)} "
+        f"b {f(r - k)} {f(h)} 0 {f(h - r + k)} 0 {f(h - r)} "
+        f"l 0 {f(r)} "
+        f"b 0 {f(r - k)} {f(r - k)} 0 {f(r)} 0"
+    )
+
+
+STOPWORDS = {
+    "the", "a", "an", "and", "but", "or", "of", "to", "in", "on", "at", "for", "with",
+    "that", "this", "it", "is", "are", "was", "were", "be", "been", "you", "your",
+    "i", "we", "they", "he", "she", "as", "so", "if", "then", "than", "just", "not",
+}
+
+
+def _accent_word(text, accent, primary):
+    """Colour the card's payload word — longest non-filler — and restore after."""
+    words = text.split()
+    if not words:
+        return text
+    rank = lambda i: (words[i].strip(".,!?;:").lower() not in STOPWORDS, len(words[i]), i)
+    pick = max(range(len(words)), key=rank)
+    words[pick] = ("{\\c" + to_ass_color(accent) + "}" + words[pick]
+                   + "{\\c" + to_ass_color(primary) + "}")
+    return " ".join(words)
+
+
+def _strip_punct(text, keep_stop):
+    """Captions read cleaner unpunctuated; only the closing card keeps its full stop."""
+    text = re.sub(r"[,;:—–]", "", text)
+    if not keep_stop:
+        text = text.rstrip(".!?")
+    return " ".join(text.split())
+
+
+def render_cards(events, width, height, style, opts=None):
+    """One caption per card, optionally on a rounded plate, with fade and rise.
+
+    Positions every card with \\pos so the plate and its text stay locked together;
+    style margins and alignment don't apply here.
+    """
+    o = dict(opts or {})
+    base_fs = font_px(height, style)
+    primary = style["primary"]
+    pad_x = o.get("pad_x", base_fs * 0.61)
+    pad_y = o.get("pad_y", base_fs * 0.30)
+    radius = o.get("radius")                        # None -> pill
+    plate = o.get("plate", False)
+    plate_c = o.get("plate_color", "000000")
+    plate_a = int(round((1.0 - float(o.get("plate_opacity", 0.82))) * 255))
+    fade_in, fade_out = o.get("fade", (0, 0))
+    rise = float(o.get("rise", 0))
+    accent = o.get("accent")
+    accent_every = int(o.get("accent_every", 0) or 0)
+    lower = o.get("lowercase", False)
+    max_w = width - 2 * side_margin(width)
+    y_bottom = o.get("y", 0.88)
+    y_bottom = y_bottom * height if y_bottom <= 1.0 else float(y_bottom)
+
+    out = [_ass_header(width, height, style, 2, int(height * 0.06), side_margin(width), box=False)]
+    for i, e in enumerate(events):
+        text = " ".join(e["text"].split())
+        if lower:
+            text = text.lower()
+        if o.get("strip_punct"):
+            text = _strip_punct(text, keep_stop=(i == len(events) - 1))
+        if not text:
+            continue
+
+        fs = base_fs
+        text_w = text_width(text, fs)
+        if text_w + 2 * pad_x > max_w:              # shrink rather than wrap or overflow
+            fs = max(12.0, fs * (max_w - 2 * pad_x) / text_w)
+            text_w = text_width(text, fs)
+        plate_w = text_w + 2 * pad_x
+        plate_h = fs * 1.15 + 2 * pad_y
+        x0 = (width - plate_w) / 2.0
+        y0 = y_bottom - plate_h
+        cx, cy = width / 2.0, y0 + plate_h / 2.0
+
+        def motion(x, y):
+            if rise and fade_in:
+                return f"\\move({x:.0f},{y + rise:.0f},{x:.0f},{y:.0f},0,{int(fade_in)})"
+            return f"\\pos({x:.0f},{y:.0f})"
+
+        fi, fo = int(fade_in), int(fade_out)
+        fad = f"\\fad({fi},{fo})" if (fi or fo) else ""
+        dur = max(1, int((e["end"] - e["start"]) * 1000))
+        start, end = ass_time(e["start"]), ass_time(e["end"])
+
+        def alpha(a):
+            """Hold a translucent shape at alpha `a` while still fading it in and out.
+            \\1a alone would clobber \\fad, so a partially-transparent plate needs the
+            explicit \\fade form with `a` as its middle value."""
+            if not (fi or fo):
+                return f"\\1a&H{a:02X}&"
+            return f"\\fade(255,{a},255,0,{fi},{max(fi, dur - fo)},{dur})"
+
+        if plate:
+            path = _rounded_path(plate_w, plate_h,
+                                 plate_h / 2.0 if radius is None else float(radius))
+            if o.get("plate_shadow", False):
+                out.append(
+                    f"Dialogue: 0,{start},{end},Default,,0,0,0,,"
+                    "{\\an7" + motion(x0, y0 + fs * 0.17) + "\\p1\\bord0\\shad0\\blur"
+                    f"{max(6, int(fs * 0.26))}"
+                    "\\c" + to_ass_color(plate_c) + alpha(0xD1) + "}" + path + "{\\p0}"
+                )
+            out.append(
+                f"Dialogue: 1,{start},{end},Default,,0,0,0,,"
+                "{\\an7" + motion(x0, y0) + "\\p1\\bord0\\shad0\\c" + to_ass_color(plate_c)
+                + alpha(plate_a) + "}" + path + "{\\p0}"
+            )
+
+        body = _accent_word(text, accent, primary) if (
+            accent and accent_every and i % accent_every == accent_every - 1
+        ) else text
+        out.append(
+            f"Dialogue: 2,{start},{end},Default,,0,0,0,,"
+            "{\\an5" + motion(cx, cy) + f"\\fs{fs:.0f}" + fad + "}" + body
+        )
     return "\n".join(out)
 
 

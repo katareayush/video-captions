@@ -35,7 +35,7 @@ downloads the Whisper model once (~150 MB). Everything after is offline.
 
 ### Describe the look
 
-No rigid presets — describe what you want and Claude maps it to flags:
+Describe what you want and Claude maps it to flags:
 
 | You say | Claude runs |
 |---------|-------------|
@@ -44,6 +44,12 @@ No rigid presets — describe what you want and Claude maps it to flags:
 | "white text, thick black outline" | `--color white --outline-color black --outline 4` |
 | "minimal, no shadow" | `--shadow 0` |
 | "a few words were wrong" | `--model small` |
+| "3 lowercase words on a rounded pill" | `--preset` |
+| "2 words at a time on a black plate" | `--words 2 --plate --plate-color black` |
+
+`--preset` is the one built-in look: editorial lowercase captions, three words at a time on a
+dark rounded pill, made for light footage. It's just a bundle of individual flags, all of
+which stay available on their own.
 
 Full flag reference is in [`plugins/video-captions/README.md`](plugins/video-captions/README.md).
 

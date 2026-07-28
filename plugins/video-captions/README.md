@@ -49,9 +49,42 @@ python3 scripts/caption.py "path/to/video.mp4"
 
 Writes `path/to/video_captioned.mp4` with a clean, minimal caption look.
 
+### The `pill` preset
+
+```bash
+python3 scripts/caption.py demo.mp4 --preset
+```
+
+Three lowercase words at a time on a dark rounded pill, one accent word every fifth card,
+fading in with a small upward drift. Built for **light footage**, where a pale plate would
+dissolve into the picture. Type size and height adapt to the aspect ratio (46px at 88% height
+for landscape, 64px at 78% for portrait — clear of platform chrome).
+
+| Flag | Values | Meaning |
+|------|--------|---------|
+| `--preset` | `pill` (default value) | the whole look in one flag |
+| `--words` | number | words per card, static, no highlight (preset: 3) |
+| `--plate` | — | rounded plate behind the text |
+| `--plate-color` | name or hex | plate colour |
+| `--plate-opacity` | `0`–`1` | plate opacity (default `0.82`) |
+| `--plate-radius` | px | corner radius (default: a full pill) |
+| `--plate-pad` | `x,y` in px | padding inside the plate |
+| `--no-plate-shadow` | — | drop the soft shadow |
+| `--lowercase` | — | force lowercase |
+| `--accent` | name or hex | colour one word per card |
+| `--accent-every` | number | accent every N cards (default `5`, `0` = never) |
+| `--fade` | `in,out` ms | e.g. `140,100` |
+| `--y` | ratio or px | caption's bottom edge, e.g. `0.88` |
+
+Every one of these works on its own, so the preset is a shortcut rather than a special case:
+`--words 2 --plate --plate-radius 16` is a perfectly good look that isn't the preset.
+
+The plate is sized by a glyph-width model rather than real font metrics — fitted so it never
+under-estimates, which means a narrow face gets a slightly roomier pill. `--plate-pad` tightens it.
+
 ### Describe the design
 
-There are no rigid presets — pass whatever the desired look implies:
+Everything else is freeform — pass whatever the desired look implies:
 
 | Flag | Values | Meaning |
 |------|--------|---------|
@@ -63,6 +96,7 @@ There are no rigid presets — pass whatever the desired look implies:
 | `--shadow` | number (`0` = none) | shadow depth |
 | `--weight` | `bold` / `normal` | text weight |
 | `--font` | family name (`Impact`, `Georgia`) | font |
+| `--fontsdir` | folder | load `.ttf`/`.otf` from a folder when the font isn't installed |
 | `--model` | `base` / `small` / `medium` / `large-v3` | transcription model (default `small`; bigger = more accurate, slower) |
 | `--context` | free text | hint of names/jargon/topic so hard words transcribe correctly, e.g. `--context "Grafana, Ayush Katare"` |
 | `--lang` | code | force source language (default: auto-detect) |
