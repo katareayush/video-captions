@@ -29,6 +29,7 @@ from pathlib import Path
 
 REPO = "katareayush/video-captions"
 TARBALL = f"https://github.com/{REPO}/archive/refs/heads/main.tar.gz"
+RAW_INSTALL = f"https://raw.githubusercontent.com/{REPO}/main/install.py"
 HOME = Path.home()
 SKILLS = ["video-captions", "seedgen"]
 
@@ -85,17 +86,29 @@ def hosts():
 
 # --------------------------------------------------------------------------- source
 
+def running_from_stdin():
+    """True when piped in, e.g. `curl … | python3 - --only agents`.
+
+    Python sets __file__ to the literal '<stdin>' in that case, which resolves to
+    the current directory — so without this check the installer would try to install
+    from whatever happens to be in the user's cwd.
+    """
+    path = globals().get("__file__")
+    return path is None or path == "<stdin>" or not Path(path).exists()
+
+
 def source_dir(tmp_holder):
     """The checkout to install from — this one, or a freshly downloaded copy.
 
     Lets the script work both as `git clone && python3 install.py` and as a one-liner
-    piped straight from the web, where __file__ has no repo around it.
+    piped straight from the web, where there is no repo around us at all.
     """
-    here = Path(__file__).resolve().parent
-    if (here / "skills" / "video-captions" / "SKILL.md").exists():
-        return here
+    if not running_from_stdin():
+        here = Path(__file__).resolve().parent
+        if (here / "skills" / "video-captions" / "SKILL.md").exists():
+            return here
 
-    print(f"Not inside a checkout — downloading {REPO}...")
+    print(f"Downloading {REPO}...")
     with urllib.request.urlopen(TARBALL) as response:
         payload = response.read()
     extract_to = Path(tmp_holder)
@@ -248,8 +261,20 @@ def do_uninstall(all_hosts):
     print(f"\nRemoved {removed} item(s)." if removed else "\nNothing to remove.")
 
 
-def print_mcp(src):
-    server = src / "skills" / "video-captions" / "scripts" / "mcp_server.py"
+def print_mcp(src, all_hosts):
+    """Print an MCP config block pointing at a copy that will still be there tomorrow.
+
+    When piped from curl, `src` is a temp directory that vanishes the moment this
+    process exits — so the payload has to be installed somewhere permanent before
+    its path can go into anyone's config file.
+    """
+    shared = all_hosts[0].dest / "video-captions"
+    if not (shared / "scripts" / "mcp_server.py").exists():
+        print(f"Installing the server first (config needs a permanent path)...\n  {shared}\n")
+        shared.parent.mkdir(parents=True, exist_ok=True)
+        copy_skill(src / "skills" / "video-captions", shared, None)
+
+    server = shared / "scripts" / "mcp_server.py"
     print("\nMCP config — for hosts with no Agent Skills support:\n")
     print("  Zed, Windsurf, Claude Desktop, n8n, LM Studio (JSON):")
     print('    "video-captions": {')
@@ -289,7 +314,7 @@ def main():
         src = source_dir(tmp)
 
         if args.mcp:
-            print_mcp(src)
+            print_mcp(src, all_hosts)
             return
 
         if args.project:
@@ -328,7 +353,12 @@ def main():
                 run_setup(captions)
 
         print("\nDone. Try it: open any agent above and say \"add captions to demo.mp4\".")
-        print("For MCP-only hosts, run: python3 install.py --mcp")
+        # Piped users have no install.py on disk to re-run, so hand them the form
+        # that actually works from where they are.
+        if running_from_stdin():
+            print(f"For MCP-only hosts: curl -fsSL {RAW_INSTALL} | python3 - --mcp")
+        else:
+            print("For MCP-only hosts, run: python3 install.py --mcp")
 
 
 if __name__ == "__main__":

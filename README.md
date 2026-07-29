@@ -33,21 +33,26 @@ add captions to demo.mp4
 <details>
 <summary><b>Per-agent instructions</b></summary>
 
+The one-liner above already covers most of these — it installs into every agent it finds.
+These are the cases that differ. Each is self-contained; none assumes you cloned the repo.
+
 | Agent | Install |
 |-------|---------|
 | **Claude Code** | `/plugin marketplace add katareayush/video-captions` then `/plugin install video-captions@katareayush` |
-| **Codex CLI** | `python3 install.py --only agents` → lands in `~/.agents/skills`, which Codex reads natively |
 | **Gemini CLI** | `gemini extensions install https://github.com/katareayush/video-captions` |
-| **GitHub Copilot** | `python3 install.py --only agents` |
-| **Cursor** | `python3 install.py --only agents` |
-| **Windsurf** | `python3 install.py --only windsurf` |
-| **OpenCode** | `python3 install.py --only agents` |
-| **Zed · ChatGPT desktop · n8n · LM Studio** | `python3 install.py --mcp` prints an MCP config to paste |
-| **This repo only** | `python3 install.py --project` → `./.agents/skills` |
+| **Codex · Copilot · Cursor · OpenCode** | `curl -fsSL $INSTALL \| python3 - --only agents` → `~/.agents/skills`, which all four read |
+| **Windsurf** | `curl -fsSL $INSTALL \| python3 - --only windsurf` |
+| **Zed · ChatGPT desktop · n8n · LM Studio** | `curl -fsSL $INSTALL \| python3 - --mcp` prints an MCP config to paste |
+| **This repo only** | `curl -fsSL $INSTALL \| python3 - --project` → `./.agents/skills` |
 | **No agent at all** | after setup, `video-captions demo.mp4` works as a plain CLI |
+
+where `$INSTALL` is `https://raw.githubusercontent.com/katareayush/video-captions/main/install.py`.
+Note the `-` after `python3` — it tells Python to read the script from the pipe and pass the
+rest through as arguments.
 
 Other useful flags: `--list` (show what's detected), `--all` (install everywhere regardless),
 `--uninstall` (remove everything it installed), `--no-deps` (skip ffmpeg/faster-whisper).
+From a clone, drop the `curl` and just run `python3 install.py --only agents`.
 
 </details>
 
